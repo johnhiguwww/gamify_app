@@ -45,3 +45,8 @@ Logs/
 logs/
 .dart_tool/
 .flutter-plugins-dependencies
+
+### Arquivos gerados pelo Flutter (desktop) ###
+linux/flutter/ephemeral/
+windows/flutter/ephemeral/
+macos/Flutter/ephemeral/

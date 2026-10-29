@@ -1,0 +1,42 @@
+## Caddyfile — site do Gamify + repasse da API, tudo na porta 8081
+{
+	## sem painel de administração e sem HTTPS local (o Tailscale cuida do HTTPS)
+	admin off
+	auto_https off
+}
+
+:8081 {
+	route {
+		## #! bloqueia a documentação da API para o público
+		@docs path /api/swagger-ui* /api/v3/api-docs* /api/actuator*
+		respond @docs 404
+
+		## /api/... -> API Java na porta 8080 (o "/api" é retirado antes de repassar)
+		handle_path /api/* {
+			## #!! CORS feito AQUI (a API não tem): libera só o site do Firebase
+			## #v pedidos que vêm do site publicado no Firebase
+			@cors header_regexp Origin ^https://gamify-app-ce12f\.(web\.app|firebaseapp\.com)$
+			header @cors Access-Control-Allow-Origin "{http.request.header.Origin}"
+			header @cors Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS"
+			header @cors Access-Control-Allow-Headers "Content-Type, Authorization"
+			header @cors Access-Control-Max-Age "86400"
+			header @cors Vary "Origin"
+
+			## ## "pré-voo" do navegador (OPTIONS): responde direto, sem ir à API
+			@preflight {
+				method OPTIONS
+				header_regexp Origin ^https://gamify-app-ce12f\.(web\.app|firebaseapp\.com)$
+			}
+			respond @preflight 204
+
+			## ## o resto vai para a API
+			reverse_proxy 127.0.0.1:8080
+		}
+
+		## qualquer outro caminho -> arquivos do app Flutter (cópia no PC velho)
+		root * /media/mint/hd/gamify-server/web
+		## rotas do Flutter caem no index.html
+		try_files {path} /index.html
+		file_server
+	}
+}

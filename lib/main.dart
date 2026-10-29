@@ -1,14 +1,42 @@
+// ## widgets e temas do Flutter
 import 'package:flutter/material.dart';
+// ## necessário para usar Supabase.instance aqui no main
+import 'package:supabase_flutter/supabase_flutter.dart';
+// ## tela que decide entre login e app
 import 'screens/auth/auth_gate.dart';
+// ## inicialização do Supabase
 import 'services/supabase_service.dart';
+// ## tema escuro do app
 import 'theme/app_theme.dart';
 
 void main() async {
+  // ## garante que o Flutter está pronto antes de usar plugins
   WidgetsFlutterBinding.ensureInitialized();
+  // ## inicia o Supabase
   await SupabaseService.init();
+
+  // #t apagar este bloco depois de mandar os dados para o João Paulo
+  // ## escuta o login: roda toda vez que o estado de autenticação muda
+  Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+    // ## sessão devolvida pelo login (nula quando ninguém está logado)
+    final session = data.session;
+    // ## só imprime quando existe alguém logado
+    if (session != null) {
+      // ## ID do usuário logado
+      debugPrint('ID: ${session.user.id}');
+      // ## e-mail do usuário logado
+      debugPrint('Email: ${session.user.email}');
+      // ## confirma se o token veio, sem mostrar o valor
+            // ## mostra o token de acesso completo (tratar como senha, enviar só ao João Paulo)
+      debugPrint('Token: ${session.accessToken}');
+    }
+  });
+
+  // ## abre o app
   runApp(const GamifyApp());
 }
 
+// #$ widget raiz do app
 class GamifyApp extends StatelessWidget {
   const GamifyApp({super.key});
 

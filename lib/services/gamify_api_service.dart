@@ -15,8 +15,23 @@ class GamifyApiService {
   GamifyApiService._();
   static final GamifyApiService instance = GamifyApiService._();
 
-  // #!! sem "/" no final: as rotas abaixo já começam com "/"
-  static const String baseUrl = 'http://localhost:8080';
+  // #v endereço da API informado na hora do build (vazio se não informado)
+  // ## ex.: flutter build web --dart-define=API_BASE_URL=https://gamify.xxx.ts.net/api
+  // #!! usado no deploy do Firebase, onde o site e a API ficam em endereços diferentes
+  static const String _apiFromBuild = String.fromEnvironment('API_BASE_URL');
+
+  // #f baseUrl — endereço base da API, sem "/" no final
+  // ## 1) se o build recebeu API_BASE_URL: usa esse endereço (Firebase)
+  // ## 2) senão: mesma origem do site + "/api"
+  //    - local (flutter run): o web_dev_config.yaml repassa /api -> localhost:8080
+  //    - PC velho (Caddy): o Caddy repassa /api -> localhost:8080
+  // #r ex.: http://localhost:5000/api ou https://gamify.xxx.ts.net/api
+  static String get baseUrl {
+    // #if o build trouxe o endereço da API: usa ele
+    if (_apiFromBuild.isNotEmpty) return _apiFromBuild;
+    // #else mesma origem do site, caminho /api
+    return '${Uri.base.origin}/api';
+  }
 
   // #f fetchProfile — GET /profiles/by-user-uuid/{uuid}; null se 404
   Future<UserProfile?> fetchProfile(String userId) async {

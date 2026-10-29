@@ -1,0 +1,16 @@
+## web_dev_config.yaml — configuração do servidor de desenvolvimento do Flutter Web
+## #!! lido pelo "flutter run -d chrome" (Flutter 3.38 ou mais novo)
+## ## objetivo: o app e a API ficam na MESMA origem (http://localhost:5000),
+##    então o navegador não bloqueia por CORS e não precisa mais do
+##    "--disable-web-security"
+server:
+  ## #v endereço e porta do app (a porta 5000 já está cadastrada no Supabase)
+  host: "localhost"
+  port: 5000
+  proxy:
+    ## ## tudo que começa com /api/ vai para a API Java local
+    ## ## ex.: /api/profiles/by-user-uuid/x -> http://localhost:8080/profiles/by-user-uuid/x
+    ## #! o "/api/" é retirado (replace vazio), igual ao Caddy do servidor
+    - target: "http://localhost:8080/"
+      prefix: "/api/"
+      replace: ""
