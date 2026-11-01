@@ -15,20 +15,61 @@ class GamifyApiService {
   GamifyApiService._();
   static final GamifyApiService instance = GamifyApiService._();
 
-  // #v endereço da API informado na hora do build (vazio se não informado)
-  // ## ex.: flutter build web --dart-define=API_BASE_URL=https://gamify.xxx.ts.net/api
-  // #!! usado no deploy do Firebase, onde o site e a API ficam em endereços diferentes
+  // #v endereço FIXO da API informado na hora do build (vazio se não informado)
+  // ## ex.: flutter build web --dart-define=API_BASE_URL=https://minha-api.com/api
   static const String _apiFromBuild = String.fromEnvironment('API_BASE_URL');
 
+  // #v id do Gist do GitHub onde o servidor publica o endereço atual da API
+  // ## ex.: flutter build web --dart-define=API_GIST_ID=0123abcd...
+  // #!! usado com o túnel rápido da Cloudflare, cujo endereço MUDA a cada
+  // reinício do PC velho: o iniciar.sh grava o endereço novo nesse Gist
+  static const String _apiGistId = String.fromEnvironment('API_GIST_ID');
+
+  // #v endereço descoberto no Gist (null = ainda não descoberto ou falhou)
+  static String? _discoveredUrl;
+
+  // #f discoverBaseUrl — lê no Gist o endereço atual da API
+  // ## chamado UMA vez no main(), antes de abrir o app
+  // ## o Gist guarda o arquivo gamify-api.json: {"apiBaseUrl": "https://....trycloudflare.com/api"}
+  // #!! se falhar (sem internet, Gist fora do ar), o app segue com o endereço
+  // padrão (mesma origem + /api) e as telas mostram erro ao chamar a API
+  static Future<void> discoverBaseUrl() async {
+    // #if o build não trouxe o id do Gist (ex.: rodando local): nada a descobrir
+    if (_apiGistId.isEmpty) return;
+    try {
+      // ## API do GitHub: sempre devolve a versão mais nova do Gist (sem cache longo)
+      final uri = Uri.parse('https://api.github.com/gists/$_apiGistId');
+      final response = await http
+          .get(uri, headers: {'Accept': 'application/vnd.github+json'})
+          .timeout(const Duration(seconds: 8));
+      // #if o GitHub não respondeu 200: mantém o padrão
+      if (response.statusCode != 200) return;
+      // #v corpo do Gist (lista de arquivos e o conteúdo de cada um)
+      final gist = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      // #v texto do arquivo gamify-api.json (é um JSON dentro de texto)
+      final content = (gist['files']?['gamify-api.json']?['content'] ?? '').toString();
+      // #if arquivo vazio: mantém o padrão
+      if (content.isEmpty) return;
+      // #v endereço publicado pelo servidor
+      final url = (jsonDecode(content) as Map<String, dynamic>)['apiBaseUrl']?.toString() ?? '';
+      // #if veio um endereço https: passa a usar ele
+      if (url.startsWith('https://')) _discoveredUrl = url;
+    } catch (_) {
+      // ## qualquer falha (timeout, JSON inválido): mantém o padrão
+    }
+  }
+
   // #f baseUrl — endereço base da API, sem "/" no final
-  // ## 1) se o build recebeu API_BASE_URL: usa esse endereço (Firebase)
-  // ## 2) senão: mesma origem do site + "/api"
-  //    - local (flutter run): o web_dev_config.yaml repassa /api -> localhost:8080
-  //    - PC velho (Caddy): o Caddy repassa /api -> localhost:8080
-  // #r ex.: http://localhost:5000/api ou https://gamify.xxx.ts.net/api
+  // ## ordem de preferência:
+  //    1) API_BASE_URL do build (endereço fixo)
+  //    2) endereço descoberto no Gist (túnel rápido da Cloudflare)
+  //    3) mesma origem do site + "/api" (local com web_dev_config.yaml, ou Caddy)
+  // #r ex.: https://algo.trycloudflare.com/api ou http://localhost:5000/api
   static String get baseUrl {
-    // #if o build trouxe o endereço da API: usa ele
+    // #if o build trouxe o endereço fixo: usa ele
     if (_apiFromBuild.isNotEmpty) return _apiFromBuild;
+    // #elseif o Gist informou o endereço: usa ele
+    if (_discoveredUrl != null) return _discoveredUrl!;
     // #else mesma origem do site, caminho /api
     return '${Uri.base.origin}/api';
   }

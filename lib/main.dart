@@ -6,6 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/auth/auth_gate.dart';
 // ## inicialização do Supabase
 import 'services/supabase_service.dart';
+// ## descobre o endereço atual da API (túnel da Cloudflare)
+import 'services/gamify_api_service.dart';
 // ## tema escuro do app
 import 'theme/app_theme.dart';
 
@@ -14,6 +16,9 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // ## inicia o Supabase
   await SupabaseService.init();
+  // #!! descobre o endereço atual da API antes de abrir as telas
+  // ## (só faz algo quando o build recebeu --dart-define=API_GIST_ID=...)
+  await GamifyApiService.discoverBaseUrl();
 
   // #t apagar este bloco depois de mandar os dados para o João Paulo
   // ## escuta o login: roda toda vez que o estado de autenticação muda
@@ -24,7 +29,6 @@ void main() async {
     if (session != null) {
       // ## ID do usuário logado
       debugPrint('ID: ${session.user.id}');
-      // ## e-mail do usuário logado
       debugPrint('Email: ${session.user.email}');
       // ## confirma se o token veio, sem mostrar o valor
             // ## mostra o token de acesso completo (tratar como senha, enviar só ao João Paulo)
