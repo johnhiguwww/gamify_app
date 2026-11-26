@@ -2,6 +2,7 @@ import 'dart:convert';
 // ## kIsWeb: diz se o app está rodando no navegador (true) ou no Android (false)
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
+import '../models/attribute.dart';
 import '../models/user_profile.dart';
 import '../models/mission.dart';
 import '../models/task.dart';
@@ -79,10 +80,41 @@ class GamifyApiService {
     return '${Uri.base.origin}/api';
   }
 
-  // #f fetchProfile — GET /profiles/by-user-uuid/{uuid}; null se 404
+  // #f _headers — cabeçalhos de TODA chamada à API nova
+  // #!! a API nova exige login: cada pedido leva o token JWT do Supabase no
+  // cabeçalho "Authorization: Bearer <token>". A API descobre QUEM é o usuário
+  // pelo token (campo "sub"), por isso as rotas usam /me e o corpo não leva
+  // mais userId/profileUuid.
+  // ## o Supabase renova o token sozinho; aqui sempre pegamos o atual
+  // #p json: true quando o pedido tem corpo JSON (POST/PUT com dados)
+  // #r mapa de cabeçalhos pronto para o http
+  static Map<String, String> _headers({bool json = false}) {
+    // #v token do usuário logado (null se ninguém estiver logado)
+    final token = AuthService.instance.currentSession?.accessToken;
+    return {
+      // #if tem corpo JSON: avisa o formato
+      if (json) 'Content-Type': 'application/json',
+      // #if tem token: manda; sem token a API responde 401
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
+  }
+
+  // #f _check401 — erro claro quando o token foi recusado
+  // #p response: resposta da API
+  // #!! 401 = token ausente, vencido ou inválido (ex.: API sem SUPABASE_URL)
+  static void _check401(http.Response response) {
+    // #if a API recusou o login: pede para entrar de novo
+    if (response.statusCode == 401) {
+      throw Exception('Sessão expirada ou não autorizada (401). Saia e entre de novo.');
+    }
+  }
+
+  // #f fetchProfile — GET /profiles/me (usuário vem do token); null se 404
+  // #p userId: mantido só por compatibilidade com as telas (a API não usa mais)
   Future<UserProfile?> fetchProfile(String userId) async {
-    final uri = Uri.parse('$baseUrl/profiles/by-user-uuid/$userId');
-    final response = await http.get(uri);
+    final uri = Uri.parse('$baseUrl/profiles/me');
+    final response = await http.get(uri, headers: _headers());
+    _check401(response);
     if (response.statusCode == 404) return null;
     if (response.statusCode != 200) {
       throw Exception('Erro ao buscar perfil (${response.statusCode}): ${response.body}');
@@ -102,7 +134,7 @@ class GamifyApiService {
     }
   }
 
-  // #f updateProfile — PUT /profiles/update/{uuid}, corpo {name, avatarUrl}
+  // #f updateProfile — PUT /profiles/me, corpo {name, avatarUrl}
   // #!! a API SEMPRE grava os dois campos juntos e valida: name não pode ser
   // vazio e avatarUrl não pode ser vazio e precisa ser uma URL válida (400).
   // Para mudar só um dos dois, reenvie o valor atual do outro.
@@ -116,12 +148,13 @@ class GamifyApiService {
     required String name,
     required String avatarUrl,
   }) async {
-    final uri = Uri.parse('$baseUrl/profiles/update/$userId');
+    final uri = Uri.parse('$baseUrl/profiles/me');
     final response = await http.put(
       uri,
-      headers: {'Content-Type': 'application/json'},
+      headers: _headers(json: true),
       body: jsonEncode({'name': name, 'avatarUrl': avatarUrl}),
     );
+    _check401(response);
     // #if 404: o perfil não existe na API
     if (response.statusCode == 404) {
       throw Exception('Perfil não encontrado na API.');
@@ -151,7 +184,7 @@ class GamifyApiService {
     final uri = Uri.parse('$baseUrl/profiles/new');
     final response = await http.post(
       uri,
-      headers: {'Content-Type': 'application/json'},
+      headers: _headers(json: true),
       body: jsonEncode({
         'userId': userId,
         'email': email,
@@ -159,6 +192,7 @@ class GamifyApiService {
         'avatarUrl': avatarUrl,
       }),
     );
+    _check401(response);
     if (response.statusCode != 200) {
       throw Exception('Erro ao criar perfil (${response.statusCode}): ${response.body}');
     }
@@ -184,9 +218,9 @@ class GamifyApiService {
     final uri = Uri.parse('$baseUrl/tasks/newtask');
     final response = await http.post(
       uri,
-      headers: {'Content-Type': 'application/json'},
+      headers: _headers(json: true),
       body: jsonEncode({
-        'profileUuid': profileUuid,
+        // ## profileUuid não vai mais: a API usa o usuário do token
         'title': title,
         'description': description,
         'reward': reward,
@@ -197,6 +231,7 @@ class GamifyApiService {
         'partOfMission': partOfMission,
       }),
     );
+    _check401(response);
     if (response.statusCode != 201 && response.statusCode != 200) {
       throw Exception(
           'Erro ao criar tarefa (${response.statusCode}): ${utf8.decode(response.bodyBytes)}');
@@ -230,9 +265,9 @@ class GamifyApiService {
     final uri = Uri.parse('$baseUrl/tasks/update').replace(queryParameters: {'taskId': taskId});
     final response = await http.put(
       uri,
-      headers: {'Content-Type': 'application/json'},
+      headers: _headers(json: true),
       body: jsonEncode({
-        'profileUuid': profileUuid,
+        // ## profileUuid não vai mais: a API usa o usuário do token
         'title': title,
         'description': description,
         'reward': reward,
@@ -243,6 +278,7 @@ class GamifyApiService {
         'partOfMission': partOfMission,
       }),
     );
+    _check401(response);
     // #if 404: tarefa não encontrada
     if (response.statusCode == 404) {
       throw Exception('Tarefa não encontrada na API.');
@@ -253,11 +289,12 @@ class GamifyApiService {
     }
   }
 
-  // #f fetchTasks — GET /profiles/{uuid}/my_tasks (lista de TasksDTO)
+  // #f fetchTasks — GET /profiles/me/my_tasks (lista de TasksDTO)
   // #r tarefas com o ícone/atributo do navegador já aplicados
   Future<List<GamifyTask>> fetchTasks(String userId) async {
-    final uri = Uri.parse('$baseUrl/profiles/$userId/my_tasks');
-    final response = await http.get(uri);
+    final uri = Uri.parse('$baseUrl/profiles/me/my_tasks');
+    final response = await http.get(uri, headers: _headers());
+    _check401(response);
     if (response.statusCode != 200) {
       throw Exception('Erro ao listar tarefas (${response.statusCode}): ${response.body}');
     }
@@ -278,7 +315,8 @@ class GamifyApiService {
   // #p taskId: id da tarefa
   Future<void> deleteTask(String taskId) async {
     final uri = Uri.parse('$baseUrl/tasks/delete').replace(queryParameters: {'taskId': taskId});
-    final response = await http.delete(uri);
+    final response = await http.delete(uri, headers: _headers());
+    _check401(response);
     // #if 404: a tarefa já não existe
     if (response.statusCode == 404) {
       throw Exception('Tarefa não encontrada na API.');
@@ -310,9 +348,10 @@ class GamifyApiService {
     final uri = Uri.parse('$baseUrl/tasks/complete');
     final response = await http.post(
       uri,
-      headers: {'Content-Type': 'application/json'},
+      headers: _headers(json: true),
       body: jsonEncode({'taskId': taskId}),
     );
+    _check401(response);
     if (response.statusCode != 200) {
       throw Exception('Erro ao concluir tarefa (${response.statusCode}): ${response.body}');
     }
@@ -332,7 +371,8 @@ class GamifyApiService {
   // #p taskId: id da tarefa
   Future<void> completeTaskCycle(String taskId) async {
     final uri = Uri.parse('$baseUrl/tasks/complete-cycle').replace(queryParameters: {'taskId': taskId});
-    final response = await http.put(uri);
+    final response = await http.put(uri, headers: _headers());
+    _check401(response);
     // #if status diferente de 200: mostra código e corpo
     if (response.statusCode != 200) {
       throw Exception(
@@ -346,7 +386,10 @@ class GamifyApiService {
   // ## Diária/Semanal/Mensal -> PUT /tasks/complete-cycle (renova depois)
   // #!! a tela deve checar task.isDone ANTES de chamar (trava do período)
   // #p task: tarefa tocada na tela
-  Future<void> concludeTask(GamifyTask task) async {
+  // #r TaskReward: qual atributo subiu (descoberto comparando o perfil antes/depois)
+  Future<TaskReward> concludeTask(GamifyTask task) async {
+    // #v pontos de cada atributo ANTES de concluir (foto do perfil atual)
+    final before = CurrentUser.profile?.attributes ?? const <AttributeProgress>[];
     // #if recorrente: conclui só o ciclo atual
     if (task.isRecurring) {
       await completeTaskCycle(task.id);
@@ -354,6 +397,10 @@ class GamifyApiService {
       // #else única: encerra para sempre
       await completeTask(task.id);
     }
+    // ## as duas rotas acima já atualizam o CurrentUser com o perfil novo
+    // #v pontos de cada atributo DEPOIS de concluir
+    final after = CurrentUser.profile?.attributes ?? const <AttributeProgress>[];
+    return TaskReward.compare(before, after, fallback: task.attribute);
   }
 
   // #f createMission — POST /missions/new
@@ -369,9 +416,9 @@ class GamifyApiService {
     final uri = Uri.parse('$baseUrl/missions/new');
     final response = await http.post(
       uri,
-      headers: {'Content-Type': 'application/json'},
+      headers: _headers(json: true),
       body: jsonEncode({
-        'userId': userId,
+        // ## userId não vai mais: a API usa o usuário do token
         'title': title,
         'reward': reward,
         'experience': experience,
@@ -379,16 +426,18 @@ class GamifyApiService {
         if (taskId != null) 'taskId': taskId,
       }),
     );
+    _check401(response);
     if (response.statusCode != 200 && response.statusCode != 201) {
       throw Exception(
           'Erro ao criar missão (${response.statusCode}): ${utf8.decode(response.bodyBytes)}');
     }
   }
 
-  // #f fetchMissions — GET /profiles/{uuid}/my_missions
+  // #f fetchMissions — GET /profiles/me/my_missions
   Future<List<Mission>> fetchMissions(String userId) async {
-    final uri = Uri.parse('$baseUrl/profiles/$userId/my_missions');
-    final response = await http.get(uri);
+    final uri = Uri.parse('$baseUrl/profiles/me/my_missions');
+    final response = await http.get(uri, headers: _headers());
+    _check401(response);
     // #if a API não devolveu 200: avisa com o código e o corpo
     if (response.statusCode != 200) {
       throw Exception('Erro ao buscar missões (${response.statusCode}): ${response.body}');
@@ -402,7 +451,8 @@ class GamifyApiService {
   // ## depois de concluir, recarrega o perfil (XP e ouro do cabeçalho)
   Future<void> completeMission(String missionId) async {
     final uri = Uri.parse('$baseUrl/missions/complete/$missionId');
-    final response = await http.put(uri);
+    final response = await http.put(uri, headers: _headers());
+    _check401(response);
     if (response.statusCode != 200) {
       throw Exception('Erro ao concluir missão (${response.statusCode}): ${response.body}');
     }
@@ -411,12 +461,13 @@ class GamifyApiService {
 
   // ===================== LOJA =====================
 
-  // #f fetchStore — GET /profiles/{uuid}/mystore (StoreOutputDTO)
+  // #f fetchStore — GET /profiles/me/mystore (StoreOutputDTO)
   // #p userId: id do usuário (igual ao id do perfil)
   // #r lista de itens; null se a API respondeu 404 (perfil ou loja inexistente)
   Future<List<StoreItem>?> fetchStore(String userId) async {
-    final uri = Uri.parse('$baseUrl/profiles/$userId/mystore');
-    final response = await http.get(uri);
+    final uri = Uri.parse('$baseUrl/profiles/me/mystore');
+    final response = await http.get(uri, headers: _headers());
+    _check401(response);
     // #if 404: perfil ou loja não existem
     if (response.statusCode == 404) return null;
     if (response.statusCode != 200) {
@@ -427,25 +478,26 @@ class GamifyApiService {
     return [for (final e in items) StoreItem.fromJson(e as Map<String, dynamic>)];
   }
 
-  // #f addStoreItem — POST /profiles/{uuid}/addItem, corpo {name, value}
+  // #f addStoreItem — POST /profiles/me/addItem, corpo {name, value}
   // #r void; a API responde 201 (404 se faltar perfil ou loja)
   Future<void> addStoreItem({
     required String userId,
     required String name,
     required int value,
   }) async {
-    final uri = Uri.parse('$baseUrl/profiles/$userId/addItem');
+    final uri = Uri.parse('$baseUrl/profiles/me/addItem');
     final response = await http.post(
       uri,
-      headers: {'Content-Type': 'application/json'},
+      headers: _headers(json: true),
       body: jsonEncode({'name': name, 'value': value}),
     );
+    _check401(response);
     if (response.statusCode != 201 && response.statusCode != 200) {
       throw Exception('Erro ao adicionar item (${response.statusCode}): ${response.body}');
     }
   }
 
-  // #f updateStoreItem — PUT /profiles/{profileId}/updateItem/{itemId}
+  // #f updateStoreItem — PUT /profiles/me/updateItem/{itemId}
   // #r void; a API responde 200 (403 se o item não é do perfil)
   Future<void> updateStoreItem({
     required String userId,
@@ -453,38 +505,98 @@ class GamifyApiService {
     required String name,
     required int value,
   }) async {
-    final uri = Uri.parse('$baseUrl/profiles/$userId/updateItem/$itemId');
+    final uri = Uri.parse('$baseUrl/profiles/me/updateItem/$itemId');
     final response = await http.put(
       uri,
-      headers: {'Content-Type': 'application/json'},
+      headers: _headers(json: true),
       body: jsonEncode({'name': name, 'value': value}),
     );
+    _check401(response);
     if (response.statusCode != 200) {
       throw Exception('Erro ao editar item (${response.statusCode}): ${response.body}');
     }
   }
 
-  // #f deleteStoreItem — DELETE /profiles/{profileId}/deleteItem/{itemId}
+  // #f deleteStoreItem — DELETE /profiles/me/deleteItem/{itemId}
   // #r void; a API responde 204 (409 se o item já foi comprado)
   // #!! decisão do projeto: a loja não deve apagar itens (ficam como registro);
   // o método existe, mas as telas não devem chamá-lo
   Future<void> deleteStoreItem({required String userId, required String itemId}) async {
-    final uri = Uri.parse('$baseUrl/profiles/$userId/deleteItem/$itemId');
-    final response = await http.delete(uri);
+    final uri = Uri.parse('$baseUrl/profiles/me/deleteItem/$itemId');
+    final response = await http.delete(uri, headers: _headers());
+    _check401(response);
     if (response.statusCode != 204 && response.statusCode != 200) {
       throw Exception('Erro ao apagar item (${response.statusCode}): ${response.body}');
     }
   }
 
-  // #f purchaseStoreItem — PUT /profiles/{profileId}/purchaseItem/{itemId}
+  // #f purchaseStoreItem — PUT /profiles/me/purchaseItem/{itemId}
   // #!! a API devolve só o item (não o perfil): recarregamos o perfil depois
   // para o ouro do cabeçalho atualizar. 409 = ouro insuficiente.
   Future<void> purchaseStoreItem({required String userId, required String itemId}) async {
-    final uri = Uri.parse('$baseUrl/profiles/$userId/purchaseItem/$itemId');
-    final response = await http.put(uri);
+    final uri = Uri.parse('$baseUrl/profiles/me/purchaseItem/$itemId');
+    final response = await http.put(uri, headers: _headers());
+    _check401(response);
     if (response.statusCode != 200) {
       throw Exception('Erro ao comprar item (${response.statusCode}): ${response.body}');
     }
     await _refreshCurrentProfile();
+  }
+}
+
+// #$ TaskReward — o que a conclusão de uma tarefa deu ao atributo
+// #!! a API NÃO devolve o atributo da tarefa no GET; por isso o app descobre
+// comparando os pontos de cada atributo do perfil ANTES e DEPOIS de concluir
+// (o atributo cujo total aumentou é o que a tarefa desenvolveu). Citar no TCC.
+class TaskReward {
+  // #v atributo que subiu (null se nenhum subiu e não havia atributo salvo)
+  final AttributeType? attribute;
+  // #v nível do atributo depois de concluir (null se não deu para saber)
+  final int? level;
+  // #v true quando o atributo passou para o próximo nível
+  final bool leveledUp;
+
+  const TaskReward({this.attribute, this.level, this.leveledUp = false});
+
+  // #f compare — descobre o atributo que subiu
+  // #p before: atributos do perfil antes de concluir
+  // #p after: atributos do perfil depois de concluir
+  // #p fallback: atributo salvo no aparelho (usado se a comparação não achar nada)
+  // #r TaskReward com o atributo, o nível novo e se subiu de nível
+  static TaskReward compare(
+    List<AttributeProgress> before,
+    List<AttributeProgress> after, {
+    AttributeType? fallback,
+  }) {
+    // #v maior aumento encontrado até agora
+    var bestGain = 0;
+    // #v atributo com o maior aumento
+    AttributeProgress? best;
+    // #v atributo correspondente antes de concluir
+    AttributeProgress? bestBefore;
+    // #wh (for) compara atributo por atributo
+    for (final a in after) {
+      // #v o mesmo atributo na foto de antes (null se não existia)
+      final old = before.where((b) => b.type == a.type).firstOrNull;
+      // #v quanto aumentou (se não existia antes, considera de 0)
+      final gain = a.total - (old?.total ?? 0);
+      // #if aumentou mais que o melhor até agora: vira o escolhido
+      if (gain > bestGain) {
+        bestGain = gain;
+        best = a;
+        bestBefore = old;
+      }
+    }
+    // #if achou o atributo que subiu
+    if (best != null) {
+      return TaskReward(
+        attribute: best.type,
+        level: best.level,
+        // ## subiu de nível se o nível novo é maior que o antigo
+        leveledUp: bestBefore != null && best.level > bestBefore.level,
+      );
+    }
+    // #else não achou (ex.: perfil não carregado): usa o atributo salvo
+    return TaskReward(attribute: fallback);
   }
 }

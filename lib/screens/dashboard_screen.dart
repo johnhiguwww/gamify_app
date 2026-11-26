@@ -101,7 +101,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (_completingTaskId != null || task.isDone) return;
     setState(() => _completingTaskId = task.id);
     try {
-      await GamifyApiService.instance.concludeTask(task);
+      // #v o que a conclusão deu (atributo que subiu e nível)
+      final reward = await GamifyApiService.instance.concludeTask(task);
       await _loadTasks();
       if (!mounted) return;
       // #v aviso extra para recorrente: quando ela volta
@@ -112,7 +113,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         title: 'Tarefa concluída!',
         xp: task.xpReward,
         gold: task.goldReward,
-        attribute: task.attribute,
+        attribute: reward.attribute,
+        attributeLevel: reward.level,
+        leveledUp: reward.leveledUp,
         // #v recorrente: avisa quando volta; única: sem texto extra
         subtitle: back.isEmpty ? null : back.trim(),
       );

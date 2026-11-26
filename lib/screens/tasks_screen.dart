@@ -101,7 +101,8 @@ class _TasksScreenState extends State<TasksScreen> {
     }
     setState(() => _completingId = task.id);
     try {
-      await GamifyApiService.instance.concludeTask(task);
+      // #v o que a conclusão deu (atributo que subiu e nível)
+      final reward = await GamifyApiService.instance.concludeTask(task);
       await _load();
       if (!mounted) return;
       // ## pop-up animado de recompensa (XP, Gold e atributo)
@@ -110,7 +111,9 @@ class _TasksScreenState extends State<TasksScreen> {
         title: 'Tarefa concluída!',
         xp: task.xpReward,
         gold: task.goldReward,
-        attribute: task.attribute,
+        attribute: reward.attribute,
+        attributeLevel: reward.level,
+        leveledUp: reward.leveledUp,
       );
     } catch (e) {
       if (mounted) _showMessage('Não foi possível concluir a tarefa: $e');

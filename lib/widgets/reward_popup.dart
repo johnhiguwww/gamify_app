@@ -15,6 +15,8 @@ import 'attribute_row.dart';
 // #p gold: Gold ganho
 // #p attribute: atributo que ganhou XP (opcional; aparece como etiqueta)
 // #p subtitle: texto extra embaixo (opcional; ex.: "Volta em 24 h")
+// #p attributeLevel: nível do atributo depois de ganhar o XP (opcional)
+// #p leveledUp: true quando o atributo subiu de nível (mostra destaque)
 // #r Future que termina quando o pop-up fecha
 Future<void> showRewardPopup(
   BuildContext context, {
@@ -23,6 +25,8 @@ Future<void> showRewardPopup(
   required int gold,
   AttributeType? attribute,
   String? subtitle,
+  int? attributeLevel,
+  bool leveledUp = false,
 }) {
   // ## vibração curta no celular/tablet (no navegador não faz nada)
   HapticFeedback.mediumImpact();
@@ -40,6 +44,8 @@ Future<void> showRewardPopup(
       gold: gold,
       attribute: attribute,
       subtitle: subtitle,
+      attributeLevel: attributeLevel,
+      leveledUp: leveledUp,
     ),
     // ## entrada: o cartão "pula" (cresce com efeito elástico) e aparece
     transitionBuilder: (_, anim, __, child) {
@@ -65,6 +71,10 @@ class _RewardPopup extends StatefulWidget {
   final AttributeType? attribute;
   // #p subtitle: texto extra (pode ser null)
   final String? subtitle;
+  // #p attributeLevel: nível do atributo depois do XP (pode ser null)
+  final int? attributeLevel;
+  // #p leveledUp: true quando o atributo subiu de nível
+  final bool leveledUp;
 
   const _RewardPopup({
     required this.title,
@@ -72,6 +82,8 @@ class _RewardPopup extends StatefulWidget {
     required this.gold,
     this.attribute,
     this.subtitle,
+    this.attributeLevel,
+    this.leveledUp = false,
   });
 
   @override
@@ -201,25 +213,57 @@ class _RewardPopupState extends State<_RewardPopup> with SingleTickerProviderSta
                     ),
                   ],
                 ),
-                // #if tem atributo: mostra a etiqueta colorida dele
+                // #if tem atributo: mostra qual atributo foi desenvolvido
                 if (widget.attribute != null) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: attrColor.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(widget.attribute!.icon, color: attrColor, size: 16),
-                        const SizedBox(width: 6),
-                        Text(widget.attribute!.label,
-                            style: TextStyle(color: attrColor, fontSize: 13, fontWeight: FontWeight.w600)),
-                      ],
+                  const SizedBox(height: 16),
+                  // ## frase curta explicando o que subiu
+                  const Text('Atributo desenvolvido',
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                  const SizedBox(height: 6),
+                  // ## etiqueta do atributo: entra com um pequeno "pulo" depois dos números
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0.0, end: 1.0),
+                    duration: const Duration(milliseconds: 900),
+                    curve: const Interval(0.4, 1.0, curve: Curves.elasticOut),
+                    builder: (_, v, child) => Transform.scale(scale: v, child: child),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: attrColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: attrColor.withValues(alpha: 0.5)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(widget.attribute!.icon, color: attrColor, size: 18),
+                          const SizedBox(width: 6),
+                          Text(widget.attribute!.label,
+                              style: TextStyle(color: attrColor, fontSize: 14, fontWeight: FontWeight.w700)),
+                          // #if sabe o nível: mostra "· Nv 3" ao lado do nome
+                          if (widget.attributeLevel != null) ...[
+                            const SizedBox(width: 6),
+                            Text('· Nv ${widget.attributeLevel}',
+                                style: TextStyle(
+                                    color: attrColor.withValues(alpha: 0.85), fontSize: 13)),
+                          ],
+                          // ## seta para cima: indica que o atributo subiu
+                          const SizedBox(width: 4),
+                          Icon(Icons.arrow_upward_rounded, color: attrColor, size: 16),
+                        ],
+                      ),
                     ),
                   ),
+                  // #if o atributo passou de nível: destaque extra
+                  if (widget.leveledUp && widget.attributeLevel != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      '${widget.attribute!.label} subiu para o nível ${widget.attributeLevel}!',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: AppColors.gold, fontSize: 14, fontWeight: FontWeight.w700),
+                    ),
+                  ],
                 ],
                 // #if tem texto extra: mostra embaixo, mais discreto
                 if (widget.subtitle != null) ...[
