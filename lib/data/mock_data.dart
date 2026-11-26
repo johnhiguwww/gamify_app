@@ -38,7 +38,7 @@ class MockData {
       title: 'Tirar 10 em Fundamentos de IA',
       icon: Icons.psychology_alt,
       iconColor: const Color(0xFFA855F7),
-      attribute: AttributeType.inteligencia,
+      attribute: AttributeType.raciocinioLogico,
       status: MissionStatus.ativa,
       progress: 0.60,
       xpReward: 400,

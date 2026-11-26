@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/task.dart';
 import '../theme/app_colors.dart';
 import '../widgets/task_tile.dart';
+import '../widgets/reward_popup.dart';
 import 'new_task_screen.dart';
 import '../services/auth_service.dart';
 import '../services/gamify_api_service.dart';
@@ -103,7 +104,14 @@ class _TasksScreenState extends State<TasksScreen> {
       await GamifyApiService.instance.concludeTask(task);
       await _load();
       if (!mounted) return;
-      _showMessage('Tarefa concluída! +${task.xpReward} XP no atributo e +${task.goldReward} de ouro');
+      // ## pop-up animado de recompensa (XP, Gold e atributo)
+      await showRewardPopup(
+        context,
+        title: 'Tarefa concluída!',
+        xp: task.xpReward,
+        gold: task.goldReward,
+        attribute: task.attribute,
+      );
     } catch (e) {
       if (mounted) _showMessage('Não foi possível concluir a tarefa: $e');
     } finally {

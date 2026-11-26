@@ -4,6 +4,7 @@ import '../models/attribute.dart';
 import '../models/task.dart';
 import '../services/auth_service.dart';
 import '../services/gamify_api_service.dart';
+import '../theme/responsive.dart';
 import '../theme/app_colors.dart';
 import '../widgets/attribute_selector.dart';
 import '../widgets/form_bits.dart';
@@ -36,7 +37,7 @@ class _NewMissionScreenState extends State<NewMissionScreen> {
 
   // #v true quando o usuário quer vincular uma tarefa à missão
   bool _linkTask = false;
-  AttributeOption _attribute = attributeOptions[1]; // #v default: Inteligência
+  AttributeOption _attribute = attributeOptions[1]; // #v default: Naturalista
   TaskFrequency _frequency = TaskFrequency.once;
   // #v dia da semana (só vale quando a frequência é semanal); a API guarda UM dia
   String _day = 'MONDAY';
@@ -123,7 +124,8 @@ class _NewMissionScreenState extends State<NewMissionScreen> {
 
   // #f _attributeToApi — AttributeType -> AttributesLebels do Java (snake_case)
   String _attributeToApi(AttributeType t) => switch (t) {
-        AttributeType.inteligencia => 'intelligence',
+        // #!! Naturalista no app = "intelligence" na API (nome antigo, mantido)
+        AttributeType.naturalista => 'intelligence',
         AttributeType.forca => 'strength',
         AttributeType.espiritualidade => 'spirituality',
         AttributeType.carisma => 'charisma',
@@ -337,7 +339,8 @@ class _NewMissionScreenState extends State<NewMissionScreen> {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          // ## celular: 16 px nas laterais; tablet: conteúdo centralizado (máx. 760 px)
+          padding: Responsive.formPadding(context),
           children: [
             // ## cabeçalho: fechar, título, subtítulo e botão Salvar
             Row(

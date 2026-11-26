@@ -17,7 +17,7 @@ class AttributeOption {
 
 final attributeOptions = <AttributeOption>[
   AttributeOption(label: AttributeType.forca.label, icon: AttributeType.forca.icon, color: attributeColor(AttributeType.forca), type: AttributeType.forca),
-  AttributeOption(label: AttributeType.inteligencia.label, icon: AttributeType.inteligencia.icon, color: attributeColor(AttributeType.inteligencia), type: AttributeType.inteligencia),
+  AttributeOption(label: AttributeType.naturalista.label, icon: AttributeType.naturalista.icon, color: attributeColor(AttributeType.naturalista), type: AttributeType.naturalista),
   AttributeOption(label: AttributeType.espiritualidade.label, icon: AttributeType.espiritualidade.icon, color: attributeColor(AttributeType.espiritualidade), type: AttributeType.espiritualidade),
   AttributeOption(label: AttributeType.linguagem.label, icon: AttributeType.linguagem.icon, color: attributeColor(AttributeType.linguagem), type: AttributeType.linguagem),
   AttributeOption(label: AttributeType.carisma.label, icon: AttributeType.carisma.icon, color: attributeColor(AttributeType.carisma), type: AttributeType.carisma),

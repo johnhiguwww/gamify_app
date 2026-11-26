@@ -6,11 +6,13 @@ import '../models/user_profile.dart';
 import '../services/auth_service.dart';
 import '../services/current_user.dart';
 import '../services/gamify_api_service.dart';
+import '../theme/responsive.dart';
 import '../theme/app_colors.dart';
 import '../widgets/attribute_row.dart';
 import '../widgets/gamify_progress_bar.dart';
 import '../widgets/mission_card.dart';
 import '../widgets/rank_badge.dart';
+import '../widgets/reward_popup.dart';
 import '../widgets/section_card.dart';
 import '../widgets/task_tile.dart';
 import '../widgets/user_avatar.dart';
@@ -104,10 +106,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (!mounted) return;
       // #v aviso extra para recorrente: quando ela volta
       final back = task.isRecurring ? ' Volta em ${_cycleText(task.frequency)}.' : '';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(
-                'Tarefa concluída! +${task.xpReward} XP no atributo e +${task.goldReward} de ouro.$back')),
+      // ## pop-up animado de recompensa (XP, Gold e atributo)
+      await showRewardPopup(
+        context,
+        title: 'Tarefa concluída!',
+        xp: task.xpReward,
+        gold: task.goldReward,
+        attribute: task.attribute,
+        // #v recorrente: avisa quando volta; única: sem texto extra
+        subtitle: back.isEmpty ? null : back.trim(),
       );
     } catch (e) {
       if (mounted) {
@@ -188,64 +195,89 @@ class _DashboardScreenState extends State<DashboardScreen> {
       builder: (context, profile, _) {
         final user = profile ?? MockData.user;
 
+        // #v cartão de Missões Ativas
+        final missionsCard = SectionCard(
+          icon: Icons.track_changes_rounded,
+          iconColor: AppColors.danger,
+          title: 'Missões Ativas',
+          onSeeAll: widget.onSeeAllMissions,
+          child: Column(
+            children: [
+              _missionsBody(),
+              const SizedBox(height: 4),
+              _AddLink(label: '+ Nova Missão', onTap: _openNewMission),
+            ],
+          ),
+        );
+
+        // #v cartão de Tarefas do Dia
+        final tasksCard = SectionCard(
+          icon: Icons.checklist_rounded,
+          iconColor: AppColors.primaryGreen,
+          title: 'Tarefas do Dia',
+          onSeeAll: widget.onSeeAllTasks,
+          child: Column(
+            children: [
+              _tasksBody(),
+              const SizedBox(height: 4),
+              _AddLink(label: '+ Nova Tarefa', onTap: _openNewTask),
+            ],
+          ),
+        );
+
+        // #v cartão de Atributos
+        final attributesCard = SectionCard(
+          icon: Icons.bar_chart_rounded,
+          iconColor: AppColors.naturalista,
+          title: 'Atributos',
+          onSeeAll: () {},
+          child: Column(
+            children: [
+              // ## atributos reais do perfil (campo `atributes` da API)
+              for (final a in user.attributes)
+                AttributeRow(progress: a, color: attributeColor(a.type)),
+            ],
+          ),
+        );
+
+        // #v tela larga ou tablet deitado: 3 colunas lado a lado
+        final threeColumns = Responsive.dashboardThreeColumns(context);
+        // #v tablet: um pouco mais de respiro nas laterais
+        final side = Responsive.isTablet(context) ? 24.0 : 16.0;
+
         return SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: EdgeInsets.fromLTRB(side, 12, side, 24),
             children: [
               _Header(user: user),
               const SizedBox(height: 16),
               _XpCard(user: user),
               const SizedBox(height: 14),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: SectionCard(
-                      icon: Icons.track_changes_rounded,
-                      iconColor: AppColors.danger,
-                      title: 'Missões Ativas',
-                      onSeeAll: widget.onSeeAllMissions,
-                      child: Column(
-                        children: [
-                          _missionsBody(),
-                          const SizedBox(height: 4),
-                          _AddLink(label: '+ Nova Missão', onTap: _openNewMission),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: SectionCard(
-                      icon: Icons.checklist_rounded,
-                      iconColor: AppColors.primaryGreen,
-                      title: 'Tarefas do Dia',
-                      onSeeAll: widget.onSeeAllTasks,
-                      child: Column(
-                        children: [
-                          _tasksBody(),
-                          const SizedBox(height: 4),
-                          _AddLink(label: '+ Nova Tarefa', onTap: _openNewTask),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              SectionCard(
-                icon: Icons.bar_chart_rounded,
-                iconColor: AppColors.inteligencia,
-                title: 'Atributos',
-                onSeeAll: () {},
-                child: Column(
+              // #if tela larga: Missões | Tarefas | Atributos na mesma linha
+              if (threeColumns)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ## atributos reais do perfil (campo `atributes` da API)
-                    for (final a in user.attributes)
-                      AttributeRow(progress: a, color: attributeColor(a.type)),
+                    Expanded(child: missionsCard),
+                    const SizedBox(width: 12),
+                    Expanded(child: tasksCard),
+                    const SizedBox(width: 12),
+                    Expanded(child: attributesCard),
+                  ],
+                )
+              // #else celular / tablet em pé: Missões | Tarefas, e Atributos embaixo
+              else ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: missionsCard),
+                    const SizedBox(width: 12),
+                    Expanded(child: tasksCard),
                   ],
                 ),
-              ),
+                const SizedBox(height: 14),
+                attributesCard,
+              ],
             ],
           ),
         );

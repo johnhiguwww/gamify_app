@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
+import '../theme/responsive.dart';
 import '../widgets/app_bottom_nav.dart';
 import 'dashboard_screen.dart';
 import 'missions_screen.dart';
@@ -10,6 +12,8 @@ import 'tasks_screen.dart';
 // (evita recriar a tela toda vez que o usuário troca de aba).
 // ## exceção: Início, Missões e Tarefas são recriadas ao entrar na aba,
 // para buscar os dados da API de novo (senão ficam desatualizadas).
+// ## responsivo: celular/tablet em pé = abas embaixo; tela larga (>= 840) =
+// abas na lateral. As abas de lista ficam centralizadas em telas largas.
 class RootShell extends StatefulWidget {
   const RootShell({super.key});
 
@@ -40,20 +44,41 @@ class _RootShellState extends State<RootShell> {
   @override
   Widget build(BuildContext context) {
     // ## a key com a versão força a recriação só quando o contador muda
+    // ## o Dashboard usa a largura toda; as outras abas ficam centralizadas
     final screens = [
       DashboardScreen(
         key: ValueKey('dashboard-${_versions[0]}'),
         onSeeAllMissions: () => _goTo(1),
         onSeeAllTasks: () => _goTo(2),
       ),
-      MissionsScreen(key: ValueKey('missions-${_versions[1]}')),
-      TasksScreen(key: ValueKey('tasks-${_versions[2]}')),
-      const StoreScreen(),
-      const ProfileScreen(),
+      ResponsiveCenter(child: MissionsScreen(key: ValueKey('missions-${_versions[1]}'))),
+      ResponsiveCenter(child: TasksScreen(key: ValueKey('tasks-${_versions[2]}'))),
+      const ResponsiveCenter(child: StoreScreen()),
+      const ResponsiveCenter(child: ProfileScreen()),
     ];
 
+    // #v conteúdo da aba atual
+    final body = IndexedStack(index: _index, children: screens);
+
+    // #if tela larga (tablet deitado, computador): abas na lateral
+    if (Responsive.isWide(context)) {
+      return Scaffold(
+        body: SafeArea(
+          child: Row(
+            children: [
+              AppNavRail(currentIndex: _index, onTap: _goTo),
+              // ## linha fina separando a barra lateral do conteúdo
+              const VerticalDivider(width: 1, thickness: 1, color: AppColors.border),
+              Expanded(child: body),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // #else celular / tablet em pé: abas embaixo, como sempre
     return Scaffold(
-      body: IndexedStack(index: _index, children: screens),
+      body: body,
       bottomNavigationBar: AppBottomNav(currentIndex: _index, onTap: _goTo),
     );
   }

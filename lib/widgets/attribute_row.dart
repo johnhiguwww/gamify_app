@@ -3,7 +3,7 @@ import '../models/attribute.dart';
 import '../theme/app_colors.dart';
 import 'gamify_progress_bar.dart';
 
-// #$ AttributeRow — uma linha "Inteligência  Nível 4  [====----] 380/500".
+// #$ AttributeRow — uma linha "Naturalista  Nível 4  [====----] 380/500".
 class AttributeRow extends StatelessWidget {
   final AttributeProgress progress;
   final Color color;
@@ -52,7 +52,7 @@ class AttributeRow extends StatelessWidget {
 
 // #f attributeColor — mapeia AttributeType -> cor fixa da paleta.
 Color attributeColor(AttributeType type) => switch (type) {
-      AttributeType.inteligencia => AppColors.inteligencia,
+      AttributeType.naturalista => AppColors.naturalista,
       AttributeType.forca => AppColors.forca,
       AttributeType.espiritualidade => AppColors.espiritualidade,
       AttributeType.carisma => AppColors.carisma,

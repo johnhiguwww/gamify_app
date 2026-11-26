@@ -1,4 +1,6 @@
 import 'dart:convert';
+// ## kIsWeb: diz se o app está rodando no navegador (true) ou no Android (false)
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import '../models/user_profile.dart';
 import '../models/mission.dart';
@@ -70,7 +72,10 @@ class GamifyApiService {
     if (_apiFromBuild.isNotEmpty) return _apiFromBuild;
     // #elseif o Gist informou o endereço: usa ele
     if (_discoveredUrl != null) return _discoveredUrl!;
-    // #else mesma origem do site, caminho /api
+    // #if Android/celular/tablet: não existe "origem do site" (Uri.base.origin
+    // quebraria); usa a API do PC pelo cabo USB (adb reverse tcp:8080 tcp:8080)
+    if (!kIsWeb) return 'http://localhost:8080';
+    // #else navegador: mesma origem do site, caminho /api
     return '${Uri.base.origin}/api';
   }
 

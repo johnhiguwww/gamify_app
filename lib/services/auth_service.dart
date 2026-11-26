@@ -25,7 +25,13 @@ class AuthService {
   Future<void> signInWithGoogle() async {
     await _client.auth.signInWithOAuth(
       OAuthProvider.google,
-      redirectTo: kIsWeb ? Uri.base.origin : null,
+      // #if Web: volta para o mesmo site de onde o login começou
+      // #else Android: volta para o app pelo endereço especial
+      // #!! esse endereço precisa bater com o intent-filter do AndroidManifest.xml
+      // e estar cadastrado nas Redirect URLs do Supabase
+      redirectTo: kIsWeb
+          ? Uri.base.origin
+          : 'io.supabase.gamify://login-callback/',
     );
   }
 

@@ -1,5 +1,9 @@
 // ## widgets e temas do Flutter
+// ## min(): menor de dois números (usado no limite de largura do app)
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+// ## SystemChrome: libera as orientações da tela (em pé e deitado)
+import 'package:flutter/services.dart';
 // ## necessário para usar Supabase.instance aqui no main
 import 'package:supabase_flutter/supabase_flutter.dart';
 // ## tela que decide entre login e app
@@ -10,10 +14,20 @@ import 'services/supabase_service.dart';
 import 'services/gamify_api_service.dart';
 // ## tema escuro do app
 import 'theme/app_theme.dart';
+// ## larguras de celular, tablet e tela larga
+import 'theme/responsive.dart';
 
 void main() async {
   // ## garante que o Flutter está pronto antes de usar plugins
   WidgetsFlutterBinding.ensureInitialized();
+  // #!! libera as 4 orientações: o app gira junto com o tablet/celular
+  // ## (o layout se adapta pelo Responsive: deitado = abas na lateral)
+  await SystemChrome.setPreferredOrientations(const [
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
   // ## inicia o Supabase
   await SupabaseService.init();
   // #!! descobre o endereço atual da API antes de abrir as telas
@@ -51,15 +65,23 @@ class GamifyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
       themeMode: ThemeMode.dark,
-      // #!! largura máxima pra manter o layout mobile centralizado quando
-      // rodando no navegador (Web) em telas largas de desktop.
+      // #!! responsivo: celular e tablet usam a tela inteira; em telas muito
+      // largas (computador) o app fica centralizado com no máximo 1200 px.
+      // ## o MediaQuery é ajustado para a largura real do app, assim as telas
+      // sabem se estão num celular, num tablet ou numa tela larga.
       builder: (context, child) {
+        // #v informações da tela (tamanho, margens do sistema)
+        final media = MediaQuery.of(context);
+        // #v largura do app: a da tela, até o limite de 1200 px
+        final width = math.min(media.size.width, Responsive.maxApp);
         return Container(
           color: const Color(0xFF05070B),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: child,
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: width,
+            child: MediaQuery(
+              data: media.copyWith(size: Size(width, media.size.height)),
+              child: child ?? const SizedBox.shrink(),
             ),
           ),
         );

@@ -42,7 +42,8 @@ class UserProfile {
 
     // #v atributo do app -> chave dentro de json['atributes'] (grafia da API)
     const keys = {
-      AttributeType.inteligencia: 'intelligence',
+      // #!! Naturalista no app = "intelligence" na API (nome antigo, mantido)
+      AttributeType.naturalista: 'intelligence',
       AttributeType.forca: 'strength',
       AttributeType.espiritualidade: 'spirituality',
       AttributeType.carisma: 'charisma',

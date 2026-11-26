@@ -61,8 +61,8 @@ class Mission {
     // #v a API só diz se terminou ou não
     final finished = json['finished'] as bool? ?? false;
 
-    // #t a API não manda atributo: usando Inteligência até existir na API
-    const attribute = AttributeType.inteligencia;
+    // #t a API não manda atributo: usando Naturalista até existir na API
+    const attribute = AttributeType.naturalista;
 
     return Mission(
       id: json['id'] as String,

@@ -5,6 +5,7 @@ import '../models/store_item.dart';
 import '../services/auth_service.dart';
 import '../services/gamify_api_service.dart';
 import '../services/store_icon_storage.dart';
+import '../theme/responsive.dart';
 import '../theme/app_colors.dart';
 import '../widgets/form_bits.dart';
 import '../widgets/store_icon_picker.dart';
@@ -243,7 +244,8 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          // ## celular: 16 px nas laterais; tablet: conteúdo centralizado (máx. 760 px)
+          padding: Responsive.formPadding(context),
           children: [
             Row(
               children: [

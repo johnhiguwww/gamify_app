@@ -4,6 +4,7 @@ import '../services/auth_service.dart';
 import '../services/gamify_api_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/mission_card.dart';
+import '../widgets/reward_popup.dart';
 import 'new_mission_screen.dart';
 
 class MissionsScreen extends StatefulWidget {
@@ -68,8 +69,13 @@ class _MissionsScreenState extends State<MissionsScreen> {
       if (!mounted) return;
       await _loadMissions();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Missão concluída! +${mission.xpReward} XP e +${mission.goldReward} de ouro')),
+      // ## pop-up animado de recompensa; missão dá XP no nível geral (não em atributo)
+      await showRewardPopup(
+        context,
+        title: 'Missão concluída!',
+        xp: mission.xpReward,
+        gold: mission.goldReward,
+        subtitle: 'XP somado ao seu nível',
       );
     } catch (e) {
       if (!mounted) return;

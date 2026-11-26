@@ -23,7 +23,8 @@ class AppColors {
   static const Color danger = Color(0xFFEF4444);
 
   // atributos (mesma ordem do dashboard)
-  static const Color inteligencia = Color(0xFF3B82F6);
+  // #v naturalista: verde-limão (natureza)
+  static const Color naturalista = Color(0xFF84CC16);
   static const Color forca = Color(0xFFEF4444);
   static const Color espiritualidade = Color(0xFFA855F7);
   static const Color carisma = Color(0xFF22C55E);

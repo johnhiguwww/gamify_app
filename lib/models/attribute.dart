@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 // #!! a ordem aqui é a mesma exibida no dashboard (Figura 3); não reordenar
 // sem atualizar o mock, senão o ícone/cor sai da linha errada.
 enum AttributeType {
-  inteligencia,
+  // #v naturalista: inteligência naturalista de Gardner (antes era "Inteligência")
+  // #!! na API o campo continua "intelligence" (a API não foi alterada)
+  naturalista,
   forca,
   espiritualidade,
   carisma,
@@ -17,7 +19,7 @@ enum AttributeType {
 
 extension AttributeTypeX on AttributeType {
   String get label => switch (this) {
-        AttributeType.inteligencia => 'Inteligência',
+        AttributeType.naturalista => 'Naturalista',
         AttributeType.forca => 'Força',
         AttributeType.espiritualidade => 'Espiritualidade',
         AttributeType.carisma => 'Carisma',
@@ -29,7 +31,7 @@ extension AttributeTypeX on AttributeType {
       };
 
   IconData get icon => switch (this) {
-        AttributeType.inteligencia => Icons.psychology,
+        AttributeType.naturalista => Icons.eco,
         AttributeType.forca => Icons.fitness_center,
         AttributeType.espiritualidade => Icons.self_improvement,
         AttributeType.carisma => Icons.emoji_emotions,

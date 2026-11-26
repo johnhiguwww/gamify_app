@@ -58,11 +58,13 @@ class TaskIconStorage {
   }
 
   // #f _attributeFromName — texto salvo -> AttributeType
-  // #p name: AttributeType.name salvo (ex.: "inteligencia")
+  // #p name: AttributeType.name salvo (ex.: "naturalista")
   // #r o atributo, ou null se vazio/desconhecido
   static AttributeType? _attributeFromName(String? name) {
     // #if nada salvo
     if (name == null) return null;
+    // #if nome antigo (antes da troca para Naturalista): converte
+    if (name == 'inteligencia') return AttributeType.naturalista;
     // #wh (for) procura o atributo com esse nome
     for (final a in AttributeType.values) {
       if (a.name == name) return a;
